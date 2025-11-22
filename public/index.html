@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MLSC Project - Auth & Home (MongoDB Backend)</title>
+    
+    <!-- Import Firebase Services (MANDATORY IMPORTS - used for environment setup only) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        // Removed Firestore imports: getFirestore, doc, setDoc, getDoc, collection, setLogLevel
+
+        // Firebase Initialization Setup
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        if (firebaseConfig) {
+            window.app = initializeApp(firebaseConfig);
+            window.auth = getAuth(window.app);
+
+            // Function to handle initial authentication (for Canvas environment)
+            async function authenticate() {
+                try {
+                    if (initialAuthToken) {
+                        await signInWithCustomToken(window.auth, initialAuthToken);
+                    } else {
+                        await signInAnonymously(window.auth);
+                    }
+                    onAuthStateChanged(window.auth, (user) => {
+                        if (user) {
+                            window.userId = user.uid;
+                            console.log("Canvas environment UID:", window.userId);
+                        }
+                    });
+                } catch (error) {
+                    console.error("Firebase Auth Error:", error);
+                }
+            }
+            authenticate();
+        } else {
+            console.error("Firebase config is missing. Environment variables not loaded.");
+        }
+        
+        // Store the successfully logged-in username globally (used for display)
+        window.activeUsername = null;
+    </script>
+    
+    <style>
+        /* CSS Variables for Cool Colors */
+        :root {
+            --primary-color: #1f4287; /* Deep Blue */
+            --secondary-color: #28a745; /* Vibrant Green */
+            --accent-color: #ffc107; /* Golden Yellow */
+            --background-auth: #e9ecef; /* Light Grey Auth Background */
+            --background-home: linear-gradient(145deg, #1f4287 0%, #28a745 100%); /* Home Gradient */
+            --text-color: #343a40;
+            --white: #ffffff;
+            --shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        /* --- General Reset and Body Styles --- */
+        body {
+            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            color: var(--text-color);
+            min-height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: var(--background-auth); 
+            transition: background-color 0.5s;
+        }
+
+        /* --- Page Containers & Switching Logic --- */
+        .page {
+            display: none; /* Hidden by default */
+            width: 100%;
+            min-height: 100vh; /* Takes full height */
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.3s ease-in-out;
+        }
+        .page.active {
+            display: flex; /* Shown when active */
+        }
+        
+        /* Auth Specific Layout */
+        .auth-page {
+            width: 100%;
+            max-width: 400px;
+            padding: 20px;
+        }
+
+        /* Home Specific Layout */
+        #home-page {
+            flex-direction: column;
+            background: var(--background-home);
+            /* Reset body centering */
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        /* --- Auth Box Styling --- */
+        .auth-box {
+            background-color: var(--white);
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            width: 100%;
+            text-align: center;
+            transform: scale(1);
+            transition: transform 0.3s ease-in-out;
+        }
+        .auth-box:hover {
+            transform: scale(1.01);
+        }
+
+        .auth-box h1 {
+            color: var(--primary-color);
+            margin-bottom: 25px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .auth-box form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .auth-box input {
+            padding: 12px;
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            font-size: 16px;
+            width: 100%;
+            box-sizing: border-box;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .auth-box input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(31, 66, 135, 0.2);
+            outline: none;
+        }
+
+        .auth-box button {
+            padding: 12px;
+            background-color: var(--secondary-color);
+            color: var(--white);
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            width: 100%;
+            transition: background-color 0.3s, transform 0.1s;
+            margin-top: 10px;
+            box-shadow: 0 4px 10px rgba(40, 167, 69, 0.3);
+        }
+
+        .auth-box button:hover {
+            background-color: #218838;
+            transform: translateY(-2px);
+        }
+
+        .auth-box p {
+            margin-top: 20px;
+            font-size: 14px;
+        }
+
+        .auth-box a {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+
+        .auth-box a:hover {
+            text-decoration: underline;
+        }
+
+        .message-box {
+            color: #dc3545;
+            margin-bottom: 15px;
+            font-size: 14px;
+            border: 1px solid #f5c6cb;
+            padding: 10px;
+            border-radius: 8px;
+            background-color: #f8d7da;
+            text-align: left;
+            display: none; /* Initially hidden */
+        }
+        .message-box.success {
+            color: #155724;
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+        }
+        .message-box.error {
+            color: #721c24;
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+        }
+        .message-box.visible {
+            display: block;
+        }
+
+
+        /* --- Home Page Styling --- */
+        header {
+            background-color: rgba(0, 0, 0, 0.3);
+            width: 100%;
+            padding: 15px 30px;
+            text-align: right;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+            position: fixed;
+            top: 0;
+            z-index: 10;
+        }
+
+        .signout-btn {
+            background-color: #dc3545; /* Red for signout */
+            color: var(--white);
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-weight: bold;
+            transition: background-color 0.3s, transform 0.1s;
+            cursor: pointer;
+        }
+
+        .signout-btn:hover {
+            background-color: #c82333;
+            transform: translateY(-1px);
+        }
+
+        .mlsc-content {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            height: 100%;
+            color: var(--white);
+        }
+
+        .mlsc-content h1 {
+            font-size: clamp(2em, 8vw, 4em); /* Responsive font size */
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 5px;
+            margin-bottom: 30px;
+            text-shadow: 4px 4px 8px rgba(0, 0, 0, 0.7);
+        }
+
+        .selection-message {
+            font-size: clamp(1.2em, 4vw, 2em);
+            font-style: italic;
+            color: var(--accent-color);
+            border: 4px solid var(--accent-color);
+            padding: 25px 50px;
+            border-radius: 12px;
+            background-color: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 0 20px rgba(255, 193, 7, 0.7);
+            animation: pulse 2s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); opacity: 1; }
+            to { transform: scale(1.05); opacity: 0.9; }
+        }
+        
+        footer {
+            background-color: rgba(0, 0, 0, 0.3);
+            width: 100%;
+            padding: 15px;
+            text-align: center;
+            font-size: 0.9em;
+            color: rgba(255, 255, 255, 0.8);
+            position: fixed;
+            bottom: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ============================================= -->
+    <!-- 1. Sign Up Page -->
+    <!-- ============================================= -->
+    <div id="signup-page" class="page auth-page active">
+        <div class="auth-box">
+            <h1>Sign Up for MLSC</h1>
+            <div id="signup-message" class="message-box"></div>
+            <form id="signup-form">
+                <input type="text" id="signup-username" placeholder="Choose a Username" required>
+                <input type="password" id="signup-password" placeholder="Choose a Password (min 6 chars)" required>
+                <button type="submit">Register Account</button>
+            </form>
+            <p>Already have an account? <a onclick="showPage('login-page')">Log In</a></p>
+        </div>
+    </div>
+
+
+    <!-- ============================================= -->
+    <!-- 2. Login Page -->
+    <!-- ============================================= -->
+    <div id="login-page" class="page auth-page">
+        <div class="auth-box">
+            <h1>Log In to MLSC</h1>
+            <div id="login-message" class="message-box"></div>
+            <form id="login-form">
+                <input type="text" id="login-username" placeholder="Username" required>
+                <input type="password" id="login-password" placeholder="Password" required>
+                <button type="submit">Log In</button>
+            </form>
+            <p>Don't have an account? <a onclick="showPage('signup-page')">Sign Up</a></p>
+        </div>
+    </div>
+
+
+    <!-- ============================================= -->
+    <!-- 3. Home Page -->
+    <!-- ============================================= -->
+    <div id="home-page" class="page">
+        <header>
+            <nav>
+                <a class="signout-btn" onclick="handleSignOut()">Sign Out</a>
+            </nav>
+        </header>
+        
+        <main class="mlsc-content">
+            <h1>Welcome, <span id="welcome-username">User</span>!</h1>
+            <p class="selection-message">🌟 This is my MongoDB-powered MLSC Project! 🚀</p>
+        </main>
+
+        <footer>
+            <!-- Display the logged-in username here -->
+            <p>Authenticated as: <span id="display-logged-in-user">Guest</span> | &copy; MLSC Project 2025</p>
+        </footer>
+    </div>
+
+    <!-- ============================================= -->
+    <!-- JavaScript Logic (API Calls and Page Switching) -->
+    <!-- ============================================= -->
+    <script type="module">
+        // Global functions defined in the window object are accessible here
+
+        /**
+         * Switches the active page view.
+         * @param {string} pageId - The ID of the page to show ('login-page', 'signup-page', 'home-page').
+         */
+        window.showPage = (pageId) => {
+            const pages = document.querySelectorAll('.page');
+            pages.forEach(page => {
+                page.classList.remove('active');
+            });
+
+            const activePage = document.getElementById(pageId);
+            if (activePage) {
+                activePage.classList.add('active');
+            }
+
+            // Adjust global body styling based on page type
+            if (pageId === 'home-page') {
+                document.body.style.backgroundColor = 'transparent';
+                document.body.style.display = 'block';
+                document.body.style.justifyContent = 'flex-start'; 
+                
+                // Update username display
+                document.getElementById('welcome-username').textContent = window.activeUsername || 'User';
+                document.getElementById('display-logged-in-user').textContent = window.activeUsername || 'Guest';
+
+            } else {
+                document.body.style.backgroundColor = 'var(--background-auth)';
+                document.body.style.display = 'flex';
+                document.body.style.justifyContent = 'center';
+            }
+        };
+
+        /**
+         * Displays a temporary message in the specified message box.
+         * @param {string} boxId - The ID of the message box ('signup-message' or 'login-message').
+         * @param {string} message - The message content.
+         * @param {string} type - 'success' or 'error'.
+         */
+        const displayMessage = (boxId, message, type) => {
+            const box = document.getElementById(boxId);
+            box.textContent = message;
+            box.className = `message-box visible ${type}`;
+            setTimeout(() => {
+                box.classList.remove('visible');
+            }, 5000);
+        };
+
+        /**
+         * Handles the Sign Up process using the Express API.
+         */
+        document.getElementById('signup-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('signup-username').value;
+            const password = document.getElementById('signup-password').value;
+            const messageBoxId = 'signup-message';
+            
+            if (password.length < 6) {
+                displayMessage(messageBoxId, "Password must be at least 6 characters long.", 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    displayMessage(messageBoxId, "Registration successful! You can now log in.", 'success');
+                    // Auto-switch to login after successful registration
+                    setTimeout(() => showPage('login-page'), 1500); 
+                } else {
+                    // Handle 409 (Conflict), 400 (Bad Request), or 500 (Server Error)
+                    displayMessage(messageBoxId, result.message || "Registration failed due to an unexpected error.", 'error');
+                }
+
+            } catch (error) {
+                console.error("Fetch Sign Up Error:", error);
+                displayMessage(messageBoxId, "Could not connect to the server. Check console for details.", 'error');
+            }
+        });
+
+        /**
+         * Handles the Login process using the Express API.
+         */
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value;
+            const password = document.getElementById('login-password').value;
+            const messageBoxId = 'login-message';
+
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    displayMessage(messageBoxId, "Login successful! Welcome.", 'success');
+                    // Store logged-in username
+                    window.activeUsername = result.username;
+                    // Navigate to Home Page on success
+                    setTimeout(() => showPage('home-page'), 1000);
+                } else {
+                    // Handle 401 (Unauthorized), 400 (Bad Request), or 500 (Server Error)
+                    displayMessage(messageBoxId, result.message || "Login failed.", 'error');
+                }
+
+            } catch (error) {
+                console.error("Fetch Login Error:", error);
+                displayMessage(messageBoxId, "Could not connect to the server. Check console for details.", 'error');
+            }
+        });
+
+        /**
+         * Handles the Sign Out process.
+         */
+        window.handleSignOut = () => {
+             window.activeUsername = null; // Clear the session username
+             showPage('login-page');
+             displayMessage('login-message', "You have been successfully signed out.", 'success');
+        };
+
+        // Initialize view to the Sign Up page
+        window.showPage('signup-page'); 
+
+    </script>
+</body>
+</html>
